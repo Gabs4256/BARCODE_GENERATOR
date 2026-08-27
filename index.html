@@ -2,9 +2,110 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barcode Generator</title>
+    <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+    <div class="container">
+        <header class="header">
+            <span class="header-icon">&#9641;</span>
+            <h1 class="header-title">Barcode Generator</h1>
+        </header>
 
+        <main class="card">
+            <div class="card-info">
+                <h2 class="card-title">Código de Barras EAN-13</h2>
+                <p class="card-description">
+                    Gera um código com <strong>13 dígitos aleatórios</strong> no padrão EAN-13.
+                    Anote ou imprima o número gerado!
+                </p>
+            </div>
+
+            <div class="result-box" id="resultBox">
+                <span class="result-label">Código gerado</span>
+                <span class="result-code" id="resultCode">—</span>
+            </div>
+
+            <div class="barcode-container" id="barcodeContainer"></div>
+
+            <button class="btn-generate" id="btnGenerate" onclick="gerarCodigo()">
+                Gerar código
+            </button>
+
+            <button class="btn-save" id="btnSave" onclick="salvarCodigo()" disabled>
+                Salvar imagem
+            </button>
+        </main>
+
+        <footer class="footer">
+            EAN-13 &mdash; 13 dígitos &mdash; uso interno
+        </footer>
+    </div>
+
+    <script>
+        let codigoAtual = '';
+
+        async function gerarCodigo() {
+            const btn = document.getElementById('btnGenerate');
+            btn.classList.add('loading');
+            btn.disabled = true;
+
+            try {
+                const resp = await fetch('/generate');
+                const data = await resp.json();
+
+                codigoAtual = data.code;
+
+                document.getElementById('resultCode').textContent = formatarCodigo(data.code);
+                document.getElementById('resultBox').classList.add('active');
+                document.getElementById('btnSave').disabled = false;
+
+                const container = document.getElementById('barcodeContainer');
+                container.innerHTML = data.svg;
+                container.classList.add('visible');
+            } catch (e) {
+                alert('Erro ao conectar com o servidor. Inicie o app.py primeiro.');
+            } finally {
+                btn.classList.remove('loading');
+                btn.disabled = false;
+            }
+        }
+
+        function formatarCodigo(codigo) {
+            return `${codigo[0]}-${codigo.slice(1, 7)}-${codigo.slice(7)}`;
+        }
+
+        async function salvarCodigo() {
+            const svg = document.getElementById('barcodeContainer').innerHTML;
+            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            const nome = `barcode_${codigoAtual}.svg`;
+
+            if (window.showSaveFilePicker) {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: nome,
+                        types: [{ description: 'Imagem SVG', accept: { 'image/svg+xml': ['.svg'] } }]
+                    });
+                    const writable = await handle.createWritable();
+                    await writable.write(blob);
+                    await writable.close();
+
+                    const btn = document.getElementById('btnSave');
+                    btn.textContent = 'Salvo!';
+                    setTimeout(() => { btn.textContent = 'Salvar imagem'; }, 2000);
+                } catch (e) {
+                    if (e.name !== 'AbortError') alert('Erro ao salvar: ' + e.message);
+                }
+            } else {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = nome;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        }
+    </script>
 </body>
 </html>
